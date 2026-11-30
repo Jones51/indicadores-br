@@ -124,6 +124,9 @@ GitHub Actions runs the whole pipeline — no laptop required:
 | Weekly (Monday) | incremental | **yes**: the full load is published | yes |
 | Manual (`workflow_dispatch`) | `modo: incremental` or `full` | if `reconciliar` is checked | yes |
 
+Pushes and pull requests that change only `README.md` and `docs/` run lint and tests and skip
+ingestion, dbt and publishing, so documentation does not depend on the source APIs.
+
 On each run, Actions:
 
 1. Installs deps (`uv`, `dbc` driver) and runs `ruff` and `pytest`

@@ -55,14 +55,10 @@ Tracking Selic, inflation and the exchange rate usually means downloading series
 Raw series flow through three layers — declared sources → typed staging views → monthly mart —
 with tests gating every build. The full DAG:
 
-```mermaid
-flowchart LR
-    src[("source<br/>raw.bcb_sgs")] --> stg["stg_bcb__sgs<br/>(view)"]
-    stg --> fct["fct_indicadores_mensais<br/>(table)"]
-    stg -.-> t1{{"assert_stg_bcb_unico_por_serie_data"}}
-    srci[("source<br/>raw.ibge_sidra")] --> stgi["stg_ibge__sidra<br/>(view)"]
-    stgi -.-> t2{{"assert_stg_ibge_unico_por_serie_data"}}
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/dbt-dag-dark.png">
+  <img alt="dbt lineage: raw.bcb_sgs feeds stg_bcb__sgs, which builds fct_decisoes_copom and, with the metas_inflacao seed, fct_indicadores_mensais. raw.ibge_sidra stops at stg_ibge__sidra." src="docs/diagrams/dbt-dag.png" width="100%">
+</picture>
 
 | Layer | Model | Grain | Materialization |
 | --- | --- | --- | --- |
@@ -354,16 +350,10 @@ Code subagents working **at the same time**, each in its own
 [git worktree](https://git-scm.com/docs/git-worktree) and branch, with an orchestrator agent
 planning, reviewing and integrating. The full process is in [`CLAUDE.md`](CLAUDE.md#desenvolvimento-com-agentes-em-paralelo) (in Portuguese).
 
-```mermaid
-flowchart LR
-    orq["Orchestrator<br/>(main session)"] -->|briefing + worktree| A["Agent A<br/>timestamp + mart"]
-    orq --> B["Agent B<br/>IBGE extractor"]
-    orq --> C["Agent C<br/>dashboard"]
-    A -->|PR #2| rev{"review<br/>+ CI"}
-    B -->|PR #3| rev
-    C -->|PR #4| rev
-    rev -->|merge one by one| main(("main"))
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/parallel-agents-dark.png">
+  <img alt="Parallel development: an orchestrator briefs agents A, B and C; pull requests #2, #3 and #4 pass review and CI and are merged into main one at a time." src="docs/diagrams/parallel-agents.png" width="100%">
+</picture>
 
 | Stage | How it was done |
 | --- | --- |

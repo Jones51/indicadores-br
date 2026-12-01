@@ -2,19 +2,10 @@
 
 [![dbt build & publish](https://github.com/Jones51/indicadores-br/actions/workflows/dbt_build.yml/badge.svg?branch=main)](https://github.com/Jones51/indicadores-br/actions/workflows/dbt_build.yml)
 
-```mermaid
-flowchart LR
-    api["SGS API<br/>Central Bank"] -->|httpx| py["src/indicadores<br/>(Python)"]
-    sidra["SIDRA API<br/>IBGE"] -->|httpx| py
-    py --> raw[("raw.bcb_sgs<br/>DuckDB")]
-    py --> rawi[("raw.ibge_sidra<br/>DuckDB")]
-    py --> aud[("raw.cargas<br/>audit log")]
-    raw --> stg["staging<br/>stg_bcb__sgs"]
-    rawi --> stgi["staging<br/>stg_ibge__sidra"]
-    stg --> mart["marts<br/>fct_indicadores_mensais"]
-    mart --> rel["Release<br/>prod.duckdb"]
-    mart --> docs["GitHub Pages<br/>dbt Docs + dashboard"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.png">
+  <img alt="Architecture: Central Bank and IBGE APIs, Python ingestion, DuckDB raw layer, dbt staging and marts on GitHub Actions, published as a warehouse, dashboard and docs. IBGE series stop at staging." src="docs/diagrams/architecture.png" width="100%">
+</picture>
 
 A public pipeline of Brazilian macroeconomic indicators (Selic policy rate, IPCA inflation and the
 PTAX USD/BRL rate), extracted from the Central Bank's SGS API, modeled with dbt and refreshed
@@ -132,6 +123,9 @@ GitHub Actions runs the whole pipeline — no laptop required:
 | Push to `main` | incremental | no | yes |
 | Weekly (Monday) | incremental | **yes**: the full load is published | yes |
 | Manual (`workflow_dispatch`) | `modo: incremental` or `full` | if `reconciliar` is checked | yes |
+
+Pushes and pull requests that change only `README.md` and `docs/` run lint and tests and skip
+ingestion, dbt and publishing, so documentation does not depend on the source APIs.
 
 On each run, Actions:
 

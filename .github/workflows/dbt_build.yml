@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write       # atualizar os assets da release `warehouse`
+    outputs:
+      so_docs: ${{ steps.escopo.outputs.so_docs }}
     env:
       DUCKDB_PATH: ${{ github.workspace }}/data/prod.duckdb
       PUBLICAR: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
@@ -50,7 +52,31 @@ jobs:
           uv run ruff format --check .
           uv run pytest
 
+      # Mudança só em README.md e docs/ não altera dados nem o site publicado: roda lint e testes,
+      # sem chamar as APIs. Agendamento, execução manual ou qualquer dúvida rodam o pipeline inteiro.
+      - name: Escopo da mudança
+        id: escopo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          so_docs=false
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if arquivos=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" \
+                  --jq 'if (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else "muitos-arquivos" end') \
+               && [ -n "$arquivos" ] \
+               && ! grep -qvE '^(README\.md$|docs/)' <<<"$arquivos"; then
+              so_docs=true
+            fi
+          fi
+          echo "so_docs=$so_docs" >> "$GITHUB_OUTPUT"
+          if [ "$so_docs" = true ]; then
+            echo "::notice title=Escopo::só README.md e docs/: lint e testes; ingestão, dbt e publicação pulados"
+          fi
+
       - name: Instalar driver DuckDB do dbt (dbc)
+        if: steps.escopo.outputs.so_docs != 'true'
         run: uvx dbc sync --level user
 
       # O estado da CI é o prod.duckdb publicado (somente leitura aqui, inclusive em PRs).
@@ -59,6 +85,7 @@ jobs:
       # auditoria é herdada; corrompido -> full sem backup. Release sem asset -> full por série.
       - name: Estado inicial (prod.duckdb da release)
         id: estado
+        if: steps.escopo.outputs.so_docs != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -104,6 +131,7 @@ jobs:
 
       - name: Ingerir séries do BCB e do IBGE
         id: ingest
+        if: steps.escopo.outputs.so_docs != 'true'
         run: |
           # Estado descartado que ainda abre: o banco novo herda o histórico de auditoria
           # (colunas em comum; nunca falha o run por isso).
@@ -132,7 +160,7 @@ jobs:
       # Full vence: a carga full do zero é comparada com o incremental e segue para o build.
       # Revisão da fonte é registrada e não falha; divergência estrutural falha antes de publicar.
       - name: Reconciliação full-vence
-        if: env.RECONCILIAR == 'true' && env.MODO != 'full'
+        if: steps.escopo.outputs.so_docs != 'true' && env.RECONCILIAR == 'true' && env.MODO != 'full'
         run: |
           DUCKDB_PATH="$PWD/data/full.duckdb" uv run indicadores ingest --full --motivo reconciliacao
           status=0
@@ -148,14 +176,17 @@ jobs:
 
       # Portão: build, testes e freshness precisam passar antes de qualquer publicação.
       - name: dbt build (prod)
+        if: steps.escopo.outputs.so_docs != 'true'
         working-directory: transform
         run: uv run dbt build --profiles-dir ../ci
 
       - name: dbt source freshness
+        if: steps.escopo.outputs.so_docs != 'true'
         working-directory: transform
         run: uv run dbt source freshness --profiles-dir ../ci
 
       - name: dbt docs (com linhagem por coluna)
+        if: steps.escopo.outputs.so_docs != 'true'
         working-directory: transform
         run: |
           uv run dbt compile --profiles-dir ../ci --static-analysis strict --generate-info-schema
@@ -163,6 +194,7 @@ jobs:
 
       # Roda também em PRs: valida que o mart exporta e que a página vai junto (ADR 0005)
       - name: Dashboard (página + JSON exportado do mart)
+        if: steps.escopo.outputs.so_docs != 'true'
         run: |
           mkdir -p site/dashboard
           cp -r dashboard/. site/dashboard/
@@ -171,7 +203,7 @@ jobs:
 
       # Backup antes de sobrescrever: rollback = publicar prod.anterior.duckdb como prod.duckdb.
       - name: Publicar warehouse na release (com backup do anterior)
-        if: env.PUBLICAR == 'true'
+        if: steps.escopo.outputs.so_docs != 'true' && env.PUBLICAR == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ESTADO_ABRE: ${{ steps.estado.outputs.abre }}
@@ -191,13 +223,13 @@ jobs:
           gh release upload warehouse "$DUCKDB_PATH" --clobber
 
       - name: Empacotar site de docs para o Pages
-        if: env.PUBLICAR == 'true'
+        if: steps.escopo.outputs.so_docs != 'true' && env.PUBLICAR == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
   deploy-docs:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.so_docs != 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:

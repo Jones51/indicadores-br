@@ -382,16 +382,3 @@ The lesson: git only flags **textual** conflicts. The one in PR #3 passed cleanl
 CI and only showed up in review — and it became a test that enforces the pattern from then on.
 
 ---
-
-## 🗺️ Roadmap
-
-- [x] Skeleton: BCB ingestion, staging, monthly mart, tests
-- [x] Migration to dbt v2 ([ADR 0002](docs/adr/0002-migracao-dbt-v2.md))
-- [x] Public CI + warehouse on the release + docs on GitHub Pages
-- [x] IBGE extractor (PNAD unemployment, GDP) up to staging ([ADR 0004](docs/adr/0004-extrator-ibge-sidra.md))
-- [ ] IBGE in the monthly mart
-- [x] Incremental ingestion with weekly reconciliation, backup and audit log ([ADR 0006](docs/adr/0006-ingestao-incremental.md))
-- [ ] Analysis: Selic × IPCA cross-correlation with lags
-- [x] Interactive HTML dashboard ([ADR 0005](docs/adr/0005-dashboard-estatico-pages.md))
-- [x] Parallel agent development process documented
-- [x] Protected `main` branch (PR + green CI required)

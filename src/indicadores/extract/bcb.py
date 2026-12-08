@@ -17,6 +17,7 @@ from indicadores.extract.http import get_com_retentativas
 
 BASE_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados"
 JANELA_ANOS = 10
+MAX_DIVISOES_304 = 3  # até 8 pedaços por janela; se tudo der 304, é pane da API e o run falha
 
 
 def janelas(inicio: date, fim: date, anos: int = JANELA_ANOS) -> Iterator[tuple[date, date]]:
@@ -43,6 +44,38 @@ def parse_registros(payload: list[dict]) -> list[tuple[date, float]]:
     return registros
 
 
+def _baixar_janela(
+    client: httpx.Client, codigo: int, ini: date, fim: date, divisoes: int = MAX_DIVISOES_304
+) -> list[tuple[date, float]]:
+    """Baixa [ini, fim]; se a API devolver 304, divide a janela ao meio e baixa as metades.
+
+    O cache do SGS às vezes prende um `304 Not Modified` vazio (sem termos enviado requisição
+    condicional) para uma combinação exata de série e datas, por horas. Repetir, mudar cabeçalhos
+    ou acrescentar parâmetros não adianta; outro intervalo de datas responde normalmente.
+    Dividir, em vez de alargar, respeita o limite de 10 anos. 304 nunca significa "sem dados".
+    """
+    resp = get_com_retentativas(
+        client,
+        BASE_URL.format(codigo=codigo),
+        params={
+            "formato": "json",
+            "dataInicial": ini.strftime("%d/%m/%Y"),
+            "dataFinal": fim.strftime("%d/%m/%Y"),
+        },
+    )
+    if resp.status_code == 404:  # janela sem dados
+        return []
+    if resp.status_code == 304 and divisoes > 0 and ini < fim:
+        meio = date.fromordinal((ini.toordinal() + fim.toordinal()) // 2)
+        seguinte = date.fromordinal(meio.toordinal() + 1)
+        return [
+            *_baixar_janela(client, codigo, ini, meio, divisoes - 1),
+            *_baixar_janela(client, codigo, seguinte, fim, divisoes - 1),
+        ]
+    resp.raise_for_status()
+    return parse_registros(resp.json())
+
+
 def extrair_serie(
     serie: SerieSGS,
     inicio: date,
@@ -56,19 +89,7 @@ def extrair_serie(
     try:
         registros: list[tuple[date, float]] = []
         for ini, fi in janelas(inicio, fim):
-            resp = get_com_retentativas(
-                client,
-                BASE_URL.format(codigo=serie.codigo),
-                params={
-                    "formato": "json",
-                    "dataInicial": ini.strftime("%d/%m/%Y"),
-                    "dataFinal": fi.strftime("%d/%m/%Y"),
-                },
-            )
-            if resp.status_code == 404:  # janela sem dados
-                continue
-            resp.raise_for_status()
-            registros.extend(parse_registros(resp.json()))
+            registros.extend(_baixar_janela(client, serie.codigo, ini, fi))
         return registros
     finally:
         if proprio_client:

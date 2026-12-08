@@ -89,6 +89,9 @@ uv run dbt docs generate --profiles-dir . --no-compile ; uv run dbt docs serve -
   identificada por `serie_nome` em `raw.ibge_sidra`.
 - As duas APIs dão 5xx/timeout esporádicos (ex.: 502 do SGS na janela de 10 anos da Selic):
   todo GET passa por `extract/http.py:get_com_retentativas` (4 tentativas, 2s/4s/8s; 4xx não repete).
+- SGS às vezes prende um `304` vazio no cache para uma série + intervalo exatos, por horas (falhou
+  os agendamentos de 30/11 e 07/12/2026). Repetir ou usar cache-buster não adianta: `bcb.py` divide
+  a janela ao meio. 304 nunca é "sem dados".
 - SIDRA incremental: faixa `p/AAAAPP-AAAAPP` (pode terminar num período não divulgado; faixa sem
   dados = só cabeçalho; faixa invertida = 400). O full usa `p/all`.
 - Mudar o schema de uma tabela raw (DDL em `load.py`) torna o `prod.duckdb` publicado "inválido

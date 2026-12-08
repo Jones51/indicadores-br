@@ -2,6 +2,10 @@
 
 [![dbt build & publish](https://github.com/Jones51/indicadores-br/actions/workflows/dbt_build.yml/badge.svg?branch=main)](https://github.com/Jones51/indicadores-br/actions/workflows/dbt_build.yml)
 
+**Are interest rates and inflation on target?** The [live dashboard](https://jones51.github.io/indicadores-br/dashboard/) answers it from official data. In the load of 7 Dec 2026: 12-month IPCA of 4.63% (Oct 2026), above the 4.50% ceiling of the target band, with the Selic target at 13.75%.
+
+<a href="https://jones51.github.io/indicadores-br/dashboard/"><img alt="Dashboard on 7 Dec 2026: headline on the Selic and inflation, key indicators and alerts" src="docs/images/dashboard.png" width="100%"></a>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/architecture-dark.png">
   <img alt="Architecture: Central Bank and IBGE APIs, Python ingestion, DuckDB raw layer, dbt staging and marts on GitHub Actions, published as a warehouse, dashboard and docs. IBGE series stop at staging." src="docs/diagrams/architecture.png" width="100%">
@@ -16,7 +20,7 @@ automatically on every push — with incremental ingestion reconciled weekly aga
 - Runs itself on GitHub Actions: every push to `main` and every Monday
 
 > **IBGE (SIDRA)** is already ingested up to the staging layer (PNAD unemployment and quarterly GDP,
-> [ADR 0004](docs/adr/0004-extrator-ibge-sidra.md)); joining it into the mart is on the [Roadmap](#-roadmap).
+> [ADR 0004](docs/adr/0004-extrator-ibge-sidra.md)).
 
 > **Language note:** documentation is in English; domain identifiers (tables, columns, functions,
 > CLI) are kept in Portuguese, matching the source data and the project's conventions
